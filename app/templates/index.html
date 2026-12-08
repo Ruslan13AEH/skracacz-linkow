@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skracacz linków</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 16px;
+            background: #f4f6f8;
+            color: #222;
+        }
+        h1 {
+            color: #2c3e50;
+        }
+        form {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .alias-status {
+            min-height: 20px;
+            margin: 0 0 22px;
+            font-size: 14px;
+        }
+        .free {
+            color: #27ae60;
+        }
+        .taken {
+            color: #c0392b;
+        }
+        input[type="text"] {
+            padding: 10px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        input[name="url"] {
+            flex: 1;
+        }
+        input[name="alias"] {
+            width: 200px;
+        }
+        .error {
+            padding: 10px;
+            margin-bottom: 20px;
+            background: #fdecea;
+            color: #b71c1c;
+            border-radius: 4px;
+        }
+        .delete-form {
+            margin: 0;
+        }
+        .delete-button {
+            padding: 6px 12px;
+            font-size: 14px;
+            background: #e74c3c;
+        }
+        .delete-button:hover {
+            background: #c0392b;
+        }
+        .qr {
+            width: 80px;
+            height: 80px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+            word-break: break-all;
+        }
+        th {
+            background: #2c3e50;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1>Skracacz linków</h1>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <form action="/shorten" method="post">
+        <input type="text" name="url" value="{{ url }}" placeholder="Wklej długi link, np. https://example.com/bardzo/dlugi/adres" required>
+        <input type="text" name="alias" value="{{ alias }}" maxlength="10" placeholder="Własny alias (opcjonalnie)">
+        <button type="submit" id="submit-button">Skróć</button>
+    </form>
+    <p id="alias-status" class="alias-status"></p>
+
+    <h2>Utworzone linki</h2>
+    {% if links %}
+    <table>
+        <tr>
+            <th>Krótki link</th>
+            <th>Oryginalny adres</th>
+            <th>Kliknięcia</th>
+            <th>Utworzono</th>
+            <th>QR</th>
+            <th></th>
+        </tr>
+        {% for code, url, clicks, created_at in links %}
+        <tr>
+            <td><a href="/{{ code }}" target="_blank">{{ base_url }}{{ code }}</a></td>
+            <td>{{ url }}</td>
+            <td>{{ clicks }}</td>
+            <td>{{ created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+            <td><a href="/qr/{{ code }}" target="_blank"><img class="qr" src="/qr/{{ code }}" alt="QR {{ code }}"></a></td>
+            <td>
+                <form class="delete-form" action="/delete/{{ code }}" method="post" onsubmit="return confirm('Usunąć ten link?')">
+                    <button class="delete-button" type="submit">Usuń</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <p>Brak linków. Dodaj pierwszy!</p>
+    {% endif %}
+
+    <script>
+        const aliasInput = document.querySelector('input[name="alias"]');
+        const aliasStatus = document.getElementById("alias-status");
+        const submitButton = document.getElementById("submit-button");
+
+        aliasInput.addEventListener("input", async () => {
+            const alias = aliasInput.value.trim();
+            if (!alias) {
+                aliasStatus.textContent = "";
+                submitButton.disabled = false;
+                return;
+            }
+            const response = await fetch("/check?alias=" + encodeURIComponent(alias));
+            const data = await response.json();
+            if (aliasInput.value.trim() !== alias) {
+                return;
+            }
+            aliasStatus.textContent = data.message;
+            aliasStatus.className = "alias-status " + (data.available ? "free" : "taken");
+            submitButton.disabled = !data.available;
+        });
+    </script>
+</body>
+</html>
